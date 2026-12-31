@@ -68,6 +68,9 @@ function getSessionUser(store) {
 function enrichTrack(store, track, userId) {
   const artist = store.artists.find((a) => Number(a.id) === Number(track.artist_id)) || {};
   const album = store.albums.find((al) => Number(al.id) === Number(track.album_id)) || {};
+  const uploader = track.uploaded_by
+    ? store.users.find((u) => Number(u.id) === Number(track.uploaded_by))
+    : null;
   const liked = store.liked_tracks.some(
     (l) => Number(l.user_id) === Number(userId) && Number(l.track_id) === Number(track.id)
   );
@@ -84,6 +87,7 @@ function enrichTrack(store, track, userId) {
     album_title: album.title || track.genre,
     album_year: album.release_year || 2026,
     album_accent: album.accent_color || '#1DB954',
+    uploaded_by_name: track.uploaded_by_name || uploader?.display_name || null,
     is_liked: liked,
   };
 }
@@ -308,7 +312,10 @@ export const staticApi = {
 
   async uploadTrack(formData) {
     const store = loadStore();
-    const { userId } = getSessionUser(store);
+    const { authenticated, user, userId } = getSessionUser(store);
+    if (!authenticated || !user) {
+      throw new Error('Silakan login terlebih dahulu untuk mengunggah lagu.');
+    }
     const audioFile = formData.get('audio');
     const coverFile = formData.get('cover');
     const title = String(formData.get('title') || '').trim();
@@ -376,6 +383,7 @@ export const staticApi = {
       track_number: 1,
       is_explicit: 0,
       uploaded_by: userId,
+      uploaded_by_name: user.display_name || user.username,
       created_at: nowSql(),
     };
     store.tracks.push(track);

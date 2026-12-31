@@ -3,6 +3,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Globe,
+  Headphones,
   LogOut,
   Search,
   Settings,
@@ -17,17 +18,20 @@ import SettingsModal from './components/SettingsModal';
 import Sidebar from './components/Sidebar';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { LanguageProvider, useLanguage } from './context/LanguageContext';
+import { ListenTogetherProvider, useListenTogether } from './context/ListenTogetherContext';
 import { PlayerProvider, usePlayer } from './context/PlayerContext';
 import { api } from './lib/api';
 import DatabasePage from './pages/DatabasePage';
 import { AlbumPage, ArtistPage, LikedPage, PlaylistPage } from './pages/DetailViews';
 import HomePage from './pages/HomePage';
+import ListenTogetherPage from './pages/ListenTogetherPage';
 import SearchPage from './pages/SearchPage';
 
 function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
   const { t, lang, setLang, languages, currentLangMeta } = useLanguage();
   const { user, authenticated, isDemo, authModalOpen, setAuthModalOpen, logout } = useAuth();
   const { syncLikedIds } = usePlayer();
+  const { room: listenRoom, pendingInviteCode } = useListenTogether();
 
   const [history, setHistory] = useState([{ page: 'home' }]);
   const [historyIdx, setHistoryIdx] = useState(0);
@@ -38,6 +42,17 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
   const [langMenuOpen, setLangMenuOpen] = useState(false);
 
   const activeView = history[historyIdx] || { page: 'home' };
+
+  // Navigate automatically to Listen Together when opening an invite URL (?room=CODE)
+  useEffect(() => {
+    if (pendingInviteCode) {
+      setHistory((prev) => {
+        if (prev[prev.length - 1]?.page === 'listen-together') return prev;
+        return [...prev, { page: 'listen-together' }];
+      });
+      setHistoryIdx((idx) => idx + 1);
+    }
+  }, [pendingInviteCode]);
 
   const navigate = useCallback(
     (nextView) => {
@@ -59,6 +74,15 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
     refreshLibrary();
     syncLikedIds();
   }, [authenticated, user?.id, refreshLibrary, syncLikedIds]);
+
+  const handleOpenUpload = useCallback(() => {
+    if (!authenticated) {
+      onToast(t('uploadRequireLoginToast'), 'error');
+      setAuthModalOpen(true);
+      return;
+    }
+    setShowUpload(true);
+  }, [authenticated, onToast, setAuthModalOpen, t]);
 
   const handleAddToPlaylist = async (playlistId, track) => {
     try {
@@ -93,7 +117,7 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
           onNavigate={navigate}
           library={library}
           onCreatePlaylist={() => setShowCreatePlaylist(true)}
-          onOpenUpload={() => setShowUpload(true)}
+          onOpenUpload={handleOpenUpload}
           onOpenSettings={() => setShowSettings(true)}
         />
 
@@ -136,6 +160,20 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
             </div>
 
             <div className="flex shrink-0 items-center gap-2">
+              {/* Live Listen Together Pill when browsing other pages */}
+              {listenRoom && activeView.page !== 'listen-together' && (
+                <button
+                  onClick={() => navigate({ page: 'listen-together' })}
+                  className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border border-accent/40 bg-accent/15 px-3 py-1.5 text-xs font-bold text-accent transition hover:bg-accent/25 md:flex"
+                  title={t('listenReturnToRoom')}
+                >
+                  <span className="h-2 w-2 rounded-full bg-accent animate-pulse" />
+                  <Headphones className="h-3.5 w-3.5" />
+                  <span className="font-mono">{listenRoom.code}</span>
+                  <span className="text-white/80">• {listenRoom.memberCount}</span>
+                </button>
+              )}
+
               {/* Quick Language Switcher Dropdown */}
               <div className="relative">
                 <button
@@ -191,7 +229,7 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
               </button>
 
               <button
-                onClick={() => setShowUpload(true)}
+                onClick={handleOpenUpload}
                 className="hidden shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full bg-white/10 px-3.5 py-1.5 text-xs font-bold text-white transition hover:bg-white/20 sm:flex"
               >
                 <Upload className="h-3.5 w-3.5 shrink-0" />
@@ -289,6 +327,9 @@ function SonoraShell({ onToast, library, refreshLibrary, refreshKey }) {
               />
             )}
             {activeView.page === 'database' && <DatabasePage />}
+            {activeView.page === 'listen-together' && (
+              <ListenTogetherPage onToast={onToast} onNavigate={navigate} />
+            )}
           </div>
         </main>
 
@@ -355,18 +396,20 @@ export default function App() {
     <LanguageProvider>
       <AuthProvider>
         <PlayerProvider onLibraryChange={refreshLibrary} onToast={showToast}>
-          <SonoraShell
-            onToast={showToast}
-            library={library}
-            refreshLibrary={refreshLibrary}
-            refreshKey={refreshKey}
-          />
-          {toast && (
-            <div className="animate-toast fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/10 bg-obsidian-700 px-5 py-2.5 text-sm font-semibold text-white shadow-2xl">
-              <span className={toast.type === 'error' ? 'text-red-400' : 'text-accent'}>●</span>{' '}
-              {toast.message}
-            </div>
-          )}
+          <ListenTogetherProvider onToast={showToast}>
+            <SonoraShell
+              onToast={showToast}
+              library={library}
+              refreshLibrary={refreshLibrary}
+              refreshKey={refreshKey}
+            />
+            {toast && (
+              <div className="animate-toast fixed bottom-24 left-1/2 z-50 -translate-x-1/2 rounded-full border border-white/10 bg-obsidian-700 px-5 py-2.5 text-sm font-semibold text-white shadow-2xl">
+                <span className={toast.type === 'error' ? 'text-red-400' : 'text-accent'}>●</span>{' '}
+                {toast.message}
+              </div>
+            )}
+          </ListenTogetherProvider>
         </PlayerProvider>
       </AuthProvider>
     </LanguageProvider>

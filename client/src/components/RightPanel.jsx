@@ -130,6 +130,11 @@ export default function RightPanel({ onNavigate }) {
                     >
                       {currentTrack.artist_name}
                     </button>
+                    {currentTrack.uploaded_by_name && (
+                      <p className="mt-1 truncate text-[11px] font-medium text-accent/90">
+                        {t('uploadedByLabel')}: {currentTrack.uploaded_by_name}
+                      </p>
+                    )}
                   </div>
                   <button
                     onClick={() => toggleLike(currentTrack)}

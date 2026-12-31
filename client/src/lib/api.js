@@ -1,3 +1,4 @@
+import { listenTogetherLocal } from './listenTogetherLocal';
 import { staticApi } from './staticApi';
 
 const API_BASE = (import.meta.env.VITE_API_URL || '').replace(/\/$/, '');
@@ -22,6 +23,14 @@ async function detectMode() {
 async function getMode() {
   if (!modePromise) modePromise = detectMode();
   return modePromise;
+}
+
+export async function isRemoteMode() {
+  return (await getMode()) === 'remote';
+}
+
+export function getApiUrl(path) {
+  return `${API_BASE}${path}`;
 }
 
 export async function apiRequest(url, options = {}) {
@@ -139,4 +148,56 @@ export const api = {
   dbOverview: () => call(() => staticApi.dbOverview(), () => apiRequest('/api/db/overview')),
   dbTable: (name) =>
     call(() => staticApi.dbTable(name), () => apiRequest(`/api/db/table/${encodeURIComponent(name)}`)),
+
+  // Listen Together (real-time rooms)
+  listenRooms: () =>
+    call(
+      () => listenTogetherLocal.listRooms(),
+      () => apiRequest('/api/listen-together/rooms')
+    ),
+  createListenRoom: (payload) =>
+    call(
+      () => listenTogetherLocal.createRoom(payload),
+      () => apiRequest('/api/listen-together/rooms', { method: 'POST', body: payload })
+    ),
+  getListenRoom: (code) =>
+    call(
+      () => listenTogetherLocal.getRoom(code),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}`)
+    ),
+  joinListenRoom: (code, payload) =>
+    call(
+      () => listenTogetherLocal.joinRoom(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/join`, { method: 'POST', body: payload })
+    ),
+  leaveListenRoom: (code, clientId) =>
+    call(
+      () => listenTogetherLocal.leaveRoom(code, clientId),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/leave`, { method: 'POST', body: { clientId } })
+    ),
+  syncListenPlayback: (code, payload) =>
+    call(
+      () => listenTogetherLocal.updatePlayback(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/playback`, { method: 'POST', body: payload })
+    ),
+  updateListenQueue: (code, payload) =>
+    call(
+      () => listenTogetherLocal.updateQueue(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/queue`, { method: 'POST', body: payload })
+    ),
+  updateListenSettings: (code, payload) =>
+    call(
+      () => listenTogetherLocal.updateSettings(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/settings`, { method: 'PATCH', body: payload })
+    ),
+  sendListenChat: (code, payload) =>
+    call(
+      () => listenTogetherLocal.sendChat(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/chat`, { method: 'POST', body: payload })
+    ),
+  sendListenReaction: (code, payload) =>
+    call(
+      () => listenTogetherLocal.sendReaction(code, payload),
+      () => apiRequest(`/api/listen-together/rooms/${encodeURIComponent(code)}/reaction`, { method: 'POST', body: payload })
+    ),
 };

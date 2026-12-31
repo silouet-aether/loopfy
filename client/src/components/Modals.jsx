@@ -1,4 +1,4 @@
-import { Loader2, Music2, Upload, X } from 'lucide-react';
+import { Loader2, Lock, Music2, Upload, User, X } from 'lucide-react';
 import { useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -217,6 +217,7 @@ export function CreatePlaylistModal({ onClose, onCreated }) {
 
 export function UploadTrackModal({ onClose, onUploaded }) {
   const { t } = useLanguage();
+  const { user, authenticated, setAuthModalOpen } = useAuth();
   const [title, setTitle] = useState('');
   const [artistName, setArtistName] = useState('');
   const [albumTitle, setAlbumTitle] = useState('');
@@ -245,6 +246,10 @@ export function UploadTrackModal({ onClose, onUploaded }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!authenticated) {
+      setError(t('uploadRequireLoginToast'));
+      return;
+    }
     if (!audioFile) {
       setError(t('uploadNeedAudio'));
       return;
@@ -272,8 +277,45 @@ export function UploadTrackModal({ onClose, onUploaded }) {
     }
   };
 
+  if (!authenticated) {
+    return (
+      <ModalShell title={t('uploadRequireLoginTitle')} onClose={onClose}>
+        <div className="flex flex-col items-center gap-4 py-4 text-center">
+          <div className="flex h-14 w-14 items-center justify-center rounded-full bg-accent/15 text-accent">
+            <Lock className="h-7 w-7" />
+          </div>
+          <p className="text-sm leading-relaxed text-neutral-300">
+            {t('uploadRequireLoginDesc')}
+          </p>
+          <button
+            onClick={() => {
+              onClose();
+              setAuthModalOpen(true);
+            }}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-accent py-2.5 text-sm font-bold text-black transition hover:bg-accent-bright"
+          >
+            <User className="h-4 w-4" />
+            {t('signIn')}
+          </button>
+        </div>
+      </ModalShell>
+    );
+  }
+
   return (
     <ModalShell title={t('uploadModalTitle')} onClose={onClose} wide>
+      <div className="mb-3 flex items-center gap-2.5 rounded-xl border border-accent/20 bg-accent/10 px-3.5 py-2 text-xs text-neutral-200">
+        <img
+          src={user?.avatar_url || '/media/covers/artist-6.svg'}
+          alt={user?.display_name}
+          className="h-6 w-6 rounded-full object-cover"
+        />
+        <span>
+          {t('uploadedByLabel')}:{' '}
+          <strong className="text-white">{user?.display_name}</strong>{' '}
+          <span className="text-accent">(@{user?.username})</span>
+        </span>
+      </div>
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
         <label className="flex cursor-pointer flex-col items-center justify-center rounded-xl border border-dashed border-white/20 bg-obsidian-900/80 p-5 text-center transition hover:border-accent">
           <Music2 className="mb-2 h-7 w-7 text-accent" />

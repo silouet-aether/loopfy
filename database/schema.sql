@@ -67,6 +67,7 @@ CREATE TABLE IF NOT EXISTS tracks (
   track_number INTEGER NOT NULL DEFAULT 1,
   is_explicit INTEGER NOT NULL DEFAULT 0,
   uploaded_by INTEGER,
+  uploaded_by_name TEXT,
   created_at TEXT NOT NULL DEFAULT (datetime('now')),
   FOREIGN KEY (album_id) REFERENCES albums(id) ON DELETE SET NULL,
   FOREIGN KEY (artist_id) REFERENCES artists(id) ON DELETE CASCADE,

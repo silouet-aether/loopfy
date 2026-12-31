@@ -8,6 +8,7 @@ import authRoutes from './routes/auth.js';
 import catalogRoutes from './routes/catalog.js';
 import databaseRoutes from './routes/database.js';
 import libraryRoutes from './routes/library.js';
+import listenTogetherRoutes from './routes/listenTogether.js';
 
 const PORT = Number(process.env.PORT) || 3001;
 
@@ -29,6 +30,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api', libraryRoutes);
 app.use('/api', databaseRoutes);
+app.use('/api', listenTogetherRoutes);
 
 // Production frontend serving (if built)
 const distDir = path.join(ROOT_DIR, 'dist');

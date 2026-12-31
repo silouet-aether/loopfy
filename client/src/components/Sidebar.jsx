@@ -1,5 +1,6 @@
 import {
   Database,
+  Headphones,
   Heart,
   Home,
   Library,
@@ -10,6 +11,7 @@ import {
 } from 'lucide-react';
 import { useState } from 'react';
 import { useLanguage } from '../context/LanguageContext';
+import { useListenTogether } from '../context/ListenTogetherContext';
 
 export default function Sidebar({
   activeView,
@@ -20,6 +22,7 @@ export default function Sidebar({
   onOpenSettings,
 }) {
   const { t } = useLanguage();
+  const { room: listenRoom } = useListenTogether();
   const [filter, setFilter] = useState('all'); // 'all' | 'playlist' | 'artist'
 
   const playlists = library?.playlists || [];
@@ -57,6 +60,29 @@ export default function Sidebar({
             label={t('navSearch')}
             onClick={() => onNavigate({ page: 'search' })}
           />
+          <button
+            onClick={() => onNavigate({ page: 'listen-together' })}
+            className={`flex items-center justify-between rounded-lg px-2 py-2 text-sm font-semibold transition ${
+              activeView.page === 'listen-together'
+                ? 'bg-obsidian-750 text-white'
+                : 'text-neutral-400 hover:bg-obsidian-800 hover:text-white'
+            }`}
+          >
+            <span className="flex items-center gap-3.5">
+              <Headphones
+                className={`h-5 w-5 ${
+                  activeView.page === 'listen-together' || listenRoom ? 'text-accent' : ''
+                }`}
+              />
+              <span>{t('navListenTogether')}</span>
+            </span>
+            {listenRoom && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-accent/20 px-2 py-0.5 text-[10px] font-bold text-accent">
+                <span className="h-1.5 w-1.5 rounded-full bg-accent animate-pulse" />
+                {listenRoom.memberCount}
+              </span>
+            )}
+          </button>
           <NavItem
             active={activeView.page === 'database'}
             icon={Database}

@@ -1,4 +1,5 @@
 import {
+  Headphones,
   Heart,
   ListMusic,
   Mic2,
@@ -14,11 +15,13 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { useListenTogether } from '../context/ListenTogetherContext';
 import { usePlayer } from '../context/PlayerContext';
 import { formatTime } from '../lib/format';
 
 export default function PlayerBar({ onNavigate }) {
   const { t } = useLanguage();
+  const { room: listenRoom } = useListenTogether();
   const {
     currentTrack,
     isPlaying,
@@ -197,6 +200,18 @@ export default function PlayerBar({ onNavigate }) {
 
       {/* Right: Panel toggles & Volume */}
       <div className="flex w-[30%] min-w-[180px] items-center justify-end gap-3">
+        <button
+          onClick={() => onNavigate?.({ page: 'listen-together' })}
+          title={t('listenInviteFromBar')}
+          className={`relative transition hover:text-white ${
+            listenRoom ? 'text-accent' : 'text-neutral-400'
+          }`}
+        >
+          <Headphones className="h-4 w-4" />
+          {listenRoom && (
+            <span className="absolute -right-1 -top-1 h-2 w-2 rounded-full bg-accent animate-pulse" />
+          )}
+        </button>
         <button
           onClick={() => setRightPanel((p) => (p === 'now' ? null : 'now'))}
           title={t('nowPlayingLyrics')}

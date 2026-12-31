@@ -96,6 +96,21 @@ export async function initDatabase({ forceSeed = false } = {}) {
   const schemaSql = fs.readFileSync(SCHEMA_PATH, 'utf-8');
   dbInstance.exec(schemaSql);
 
+  // Migrasi aman untuk database lama: tambah kolom uploaded_by_name di tabel tracks
+  const trackCols = queryAll('PRAGMA table_info(tracks)').map((c) => c.name);
+  if (trackCols.length > 0 && !trackCols.includes('uploaded_by_name')) {
+    dbInstance.run('ALTER TABLE tracks ADD COLUMN uploaded_by_name TEXT;');
+  }
+  // Backfill uploaded_by_name dari tabel users jika uploaded_by sudah terisi
+  dbInstance.run(`
+    UPDATE tracks
+    SET uploaded_by_name = (
+      SELECT u.display_name FROM users u WHERE u.id = tracks.uploaded_by
+    )
+    WHERE uploaded_by IS NOT NULL
+      AND (uploaded_by_name IS NULL OR uploaded_by_name = '');
+  `);
+
   // Seed default demo user & catalog if empty
   const userCount = queryOne('SELECT COUNT(*) AS cnt FROM users');
   if (!userCount || Number(userCount.cnt) === 0 || forceSeed) {

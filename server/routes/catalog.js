@@ -62,10 +62,12 @@ function enrichTracks(tracks, userId) {
 
 const TRACK_SELECT = `
   SELECT t.*, a.name AS artist_name, a.avatar_url AS artist_avatar, a.verified AS artist_verified,
-         al.title AS album_title, al.release_year AS album_year, al.accent_color AS album_accent
+         al.title AS album_title, al.release_year AS album_year, al.accent_color AS album_accent,
+         COALESCE(t.uploaded_by_name, u.display_name) AS uploaded_by_name
   FROM tracks t
   JOIN artists a ON a.id = t.artist_id
   LEFT JOIN albums al ON al.id = t.album_id
+  LEFT JOIN users u ON u.id = t.uploaded_by
 `;
 
 // Home feed
@@ -236,9 +238,18 @@ router.post('/tracks/:id/play', (req, res) => {
   res.json({ ok: true, play_count: Number(existing.play_count) + 1 });
 });
 
-// Upload a new track into SQLite + disk
+// Middleware wajib login untuk aksi yang mengubah katalog
+function requireLogin(req, res, next) {
+  if (!req.user) {
+    return res.status(401).json({ error: 'Silakan login terlebih dahulu untuk mengunggah lagu.' });
+  }
+  next();
+}
+
+// Upload a new track into SQLite + disk (wajib login)
 router.post(
   '/tracks',
+  requireLogin,
   upload.fields([
     { name: 'audio', maxCount: 1 },
     { name: 'cover', maxCount: 1 },
@@ -297,10 +308,11 @@ router.post(
         }
       }
 
+      const uploaderName = req.user.display_name || req.user.username;
       const audioUrl = `/api/stream/${audioFile.filename}`;
       const tRes = runSql(
-        `INSERT INTO tracks (album_id, artist_id, title, duration_sec, audio_url, cover_url, genre, bpm, lyrics, play_count, track_number, uploaded_by)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?)`,
+        `INSERT INTO tracks (album_id, artist_id, title, duration_sec, audio_url, cover_url, genre, bpm, lyrics, play_count, track_number, uploaded_by, uploaded_by_name)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 1, ?, ?)`,
         [
           albumId,
           Number(artist.id),
@@ -311,12 +323,13 @@ router.post(
           genre,
           bpm,
           lyrics,
-          req.effectiveUserId,
+          req.user.id,
+          uploaderName,
         ]
       );
 
       const created = queryOne(`${TRACK_SELECT} WHERE t.id = ?`, [tRes.lastInsertRowid]);
-      return res.status(201).json({ track: enrichTracks([created], req.effectiveUserId)[0] });
+      return res.status(201).json({ track: enrichTracks([created], req.user.id)[0] });
     } catch (err) {
       console.error('Upload error:', err);
       return res.status(500).json({ error: err.message || 'Gagal mengunggah lagu.' });
